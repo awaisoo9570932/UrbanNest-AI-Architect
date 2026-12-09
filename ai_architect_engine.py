@@ -1,4 +1,3 @@
-import cv2
 import numpy as np
 import requests
 import urllib.parse
@@ -8,23 +7,26 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import r2_score
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
-from PIL import Image
+from PIL import Image, ImageFilter
 
-# MODEL 1: Computer Vision Plot Scanner
+# MODEL 1: Computer Vision Plot & Terrain Scanner (PIL + NumPy)
 def cv_analyze_plot(pil_image, length_ft, width_ft):
-    img_np = np.array(pil_image.convert("RGB"))
-    img_bgr = cv2.cvtColor(img_np, cv2.COLOR_RGB2BGR)
-    gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+    rgb_img = pil_image.convert("RGB")
+    gray_img = rgb_img.convert("L")
     
-    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-    edges = cv2.Canny(blurred, 50, 150)
+    # Edge & Contour Detection using Sobel/Find_Edges filter
+    edges_img = gray_img.filter(ImageFilter.FIND_EDGES)
+    edges_np = np.array(edges_img)
+    img_np = np.array(rgb_img)
     
+    # Overlay detected edges in Architectural Gold (#F59E0B)
     overlay = img_np.copy()
-    overlay[edges > 0] = [245, 158, 11]
-    blended = cv2.addWeighted(img_np, 0.72, overlay, 0.28, 0)
+    mask = edges_np > 45
+    overlay[mask] = [245, 158, 11]
+    blended = (0.72 * img_np + 0.28 * overlay).astype(np.uint8)
     
-    edge_density = np.sum(edges > 0) / edges.size
-    clearance_score = max(68, min(98, int((1 - edge_density * 2.5) * 100)))
+    edge_density = np.sum(mask) / mask.size
+    clearance_score = max(68, min(98, int((1 - edge_density * 2.2) * 100)))
     
     total_sqft = length_ft * width_ft
     marla = round(total_sqft / 225.0, 2)
@@ -148,7 +150,7 @@ def ai_generate_floorplan(length_ft, width_ft, num_floors):
     plt.tight_layout()
     return fig
 
-# MODEL 5: Free AI Image Generator (No API Key Needed)
+# MODEL 5: Free AI Image Generator (3 Photorealistic Designs)
 def generate_3_ai_house_designs(marla, num_floors, color_theme, budget_crore):
     story_text = f"{num_floors}-story modern Pakistani luxury house" if num_floors <= 3 else "5-story modern commercial and residential apartment plaza building"
     luxury_level = "ultra luxury architectural elevation, warm LED exterior lights, landscaped driveway" if budget_crore >= 1.5 else "clean modern smart-budget architectural elevation, neat front gate"
