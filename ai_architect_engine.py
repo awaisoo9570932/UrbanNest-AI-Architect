@@ -1,218 +1,178 @@
-import streamlit as st
-from PIL import Image
-from ai_architect_engine import (
-    analyze_plot_image,
-    train_and_predict_price,
-    generate_2d_floorplan,
-    generate_exterior_preview,
-    calculate_cost_and_timeline
-)
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+import matplotlib.pyplot as plt
+import matplotlib.patches as patches
+from PIL import Image, ImageStat
 
-# 1. Page Configuration
-st.set_page_config(
-    page_title="UrbanNest AI | Lahore Property & Architecture Suite",
-    page_icon="🏛️",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
-
-# 2. Custom PropTech Dark & Gold CSS
-st.markdown("""
-<style>
-    .stApp {
-        background: linear-gradient(135deg, #0F172A 0%, #111827 100%);
-        color: #F8FAFC;
-    }
-    .hero-box {
-        background: linear-gradient(90deg, #1E293B 0%, #0F172A 100%);
-        border-left: 5px solid #F59E0B;
-        padding: 22px 28px;
-        border-radius: 12px;
-        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
-        margin-bottom: 22px;
-    }
-    .hero-title {
-        font-size: 2rem;
-        font-weight: 800;
-        color: #FFFFFF;
-        margin: 0;
-    }
-    .hero-subtitle {
-        font-size: 0.98rem;
-        color: #94A3B8;
-        margin-top: 5px;
-    }
-    .gold-badge {
-        background-color: rgba(245, 158, 11, 0.15);
-        color: #FBBF24;
-        border: 1px solid rgba(245, 158, 11, 0.4);
-        padding: 4px 12px;
-        border-radius: 20px;
-        font-size: 0.76rem;
-        font-weight: 600;
-        display: inline-block;
-        margin-bottom: 8px;
-    }
-    .metric-card {
-        background-color: #1E293B;
-        border: 1px solid #334155;
-        border-top: 3px solid #F59E0B;
-        border-radius: 12px;
-        padding: 16px 18px;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.25);
-    }
-    .metric-label {
-        font-size: 0.8rem;
-        color: #94A3B8;
-        text-transform: uppercase;
-        letter-spacing: 0.8px;
-        font-weight: 600;
-    }
-    .metric-value {
-        font-size: 1.65rem;
-        font-weight: 800;
-        color: #F8FAFC;
-        margin: 5px 0;
-    }
-    .metric-sub {
-        font-size: 0.8rem;
-        color: #34D399;
-        font-weight: 500;
-    }
-    section[data-testid="stSidebar"] {
-        background-color: #0B1120;
-        border-right: 1px solid #1E293B;
-    }
-</style>
-""", unsafe_allow_html=True)
-
-# 3. Hero Banner
-st.markdown("""
-<div class="hero-box">
-    <div class="gold-badge">✨ AI PROPTECH & ARCHITECTURE SUITE • LAHORE</div>
-    <div class="hero-title">🏛️ UrbanNest AI Architect</div>
-    <div class="hero-subtitle">Upload or capture an empty plot to get ML Valuation, 2D Floor Plan (Naqsha), Color-Coded Elevation & Construction Timeline</div>
-</div>
-""", unsafe_allow_html=True)
-
-# 4. Sidebar Inputs
-with st.sidebar:
-    st.markdown("### 📷 1. Plot Image Source")
-    input_method = st.radio("Choose Input:", ["📁 Upload Photo", "📷 Live Camera"], horizontal=True)
+# ==========================================
+# MODEL 1: Plot Image Analyzer
+# ==========================================
+def analyze_plot_image(pil_image, length_ft, width_ft):
+    w, h = pil_image.size
+    stat = ImageStat.Stat(pil_image.convert("L"))
+    brightness = stat.mean[0]
     
-    plot_file = None
-    if input_method == "📁 Upload Photo":
-        plot_file = st.file_uploader("Upload Empty Plot (JPG/PNG)", type=["jpg", "jpeg", "png"])
-    else:
-        plot_file = st.camera_input("Capture Live Site Photo")
-
-    st.divider()
-    st.markdown("### 📐 2. Plot Location & Size")
-    location = st.selectbox(
-        "Lahore Area / Society",
-        ["Raiwind Road / Ali Town", "Bahria Town", "DHA Lahore", "Johar Town", "Wapda Town", "Lake City"]
-    )
-    c1, c2 = st.columns(2)
-    with c1:
-        length_ft = st.number_input("Length (ft)", min_value=15, max_value=300, value=45)
-    with c2:
-        width_ft = st.number_input("Width (ft)", min_value=15, max_value=300, value=25)
-
-    st.divider()
-    st.markdown("### 🏗️ 3. Building & Color Choice")
-    floors = st.selectbox(
-        "Number of Floors",
-        ["Double Story (2 Floors)", "Triple Story (3 Floors)", "5-Story Commercial/Apartment Plaza"]
-    )
-    color_theme = st.selectbox(
-        "Exterior Color Theme",
-        ["Modern White & Charcoal Grey", "Warm Beige & Teak Wood", "Classic Cream & Terracotta", "Royal Navy & Off-White"]
-    )
-    finishing_type = st.radio(
-        "Construction Quality",
-        ["Grey Structure", "A-Class Turnkey (Complete)"]
-    )
-
-# Map Selections
-num_floors = 2 if "2 Floors" in floors else (3 if "3 Floors" in floors else 5)
-palette_map = {
-    "Modern White & Charcoal Grey": ["#F8FAFC", "#334155", "#F59E0B"],
-    "Warm Beige & Teak Wood": ["#F5F5DC", "#78350F", "#D97706"],
-    "Classic Cream & Terracotta": ["#FEF3C7", "#9A3412", "#1E293B"],
-    "Royal Navy & Off-White": ["#1E3A8A", "#F1F5F9", "#38BDF8"]
-}
-
-# 5. Run All 5 AI & Calculation Models
-total_sqft = length_ft * width_ft
-marla = total_sqft / 225.0
-plot_price = train_and_predict_price(location, marla)
-covered_area, construction_cost, materials, est_months = calculate_cost_and_timeline(total_sqft, num_floors, finishing_type)
-total_project_budget = plot_price + construction_cost
-
-# 6. Top 4 KPI Cards
-k1, k2, k3, k4 = st.columns(4)
-with k1:
-    st.markdown(f"""
-    <div class="metric-card">
-        <div class="metric-label">Plot Area</div>
-        <div class="metric-value">{marla:.1f} Marla</div>
-        <div class="metric-sub">✓ {total_sqft:,} Sq. Ft. ({width_ft}×{length_ft} ft)</div>
-    </div>""", unsafe_allow_html=True)
-with k2:
-    st.markdown(f"""
-    <div class="metric-card">
-        <div class="metric-label">ML Plot Valuation</div>
-        <div class="metric-value">PKR {plot_price/10000000:.2f} Cr</div>
-        <div class="metric-sub">📍 {location}</div>
-    </div>""", unsafe_allow_html=True)
-with k3:
-    st.markdown(f"""
-    <div class="metric-card">
-        <div class="metric-label">Construction Cost</div>
-        <div class="metric-value">PKR {construction_cost/100000:.1f} Lac</div>
-        <div class="metric-sub">🏗️ {int(covered_area):,} Sq. Ft. ({finishing_type})</div>
-    </div>""", unsafe_allow_html=True)
-with k4:
-    st.markdown(f"""
-    <div class="metric-card">
-        <div class="metric-label">Completion Time</div>
-        <div class="metric-value">{est_months} Months</div>
-        <div class="metric-sub">🏢 {num_floors}-Floor Schedule</div>
-    </div>""", unsafe_allow_html=True)
-
-st.write("")
-
-# 7. Main Interactive Dashboard
-left_col, right_col = st.columns([1, 1.4], gap="large")
-
-with left_col:
-    st.markdown("#### 📸 Site Image Verification")
-    if plot_file is not None:
-        img = Image.open(plot_file)
-        st.image(img, use_container_width=True)
-        info = analyze_plot_image(img, length_ft, width_ft)
-        st.success(f"✅ Verified | {info['plot_type']} | {info['lighting']} ({info['resolution']})")
-    else:
-        st.info("👈 Upload a plot photo or open Live Camera from the sidebar to verify your site.")
-
-with right_col:
-    tab1, tab2, tab3 = st.tabs(["📐 2D Floor Plan (Naqsha)", "🎨 3D Elevation & Colors", "💰 Cost & Material Split"])
+    lighting_status = "Good Daylight" if brightness > 75 else "Low Light / Evening"
+    total_sqft = length_ft * width_ft
+    marla = total_sqft / 225.0
     
-    with tab1:
-        fig_plan = generate_2d_floorplan(length_ft, width_ft, num_floors)
-        st.pyplot(fig_plan)
+    return {
+        "resolution": f"{w} × {h} px",
+        "lighting": lighting_status,
+        "total_sqft": total_sqft,
+        "marla": round(marla, 2),
+        "plot_type": "Corner / Wide Front" if width_ft >= 35 else "Standard Residential Front"
+    }
+
+# ==========================================
+# MODEL 2: Lahore Plot Price ML Predictor
+# ==========================================
+def train_and_predict_price(location, marla):
+    area_map = {
+        "Raiwind Road / Ali Town": 1,
+        "Lake City": 2,
+        "Bahria Town": 3,
+        "Wapda Town": 4,
+        "Johar Town": 5,
+        "DHA Lahore": 6
+    }
+    base_per_marla = {1: 1850000, 2: 2650000, 3: 2850000, 4: 3300000, 5: 3600000, 6: 5600000}
+    
+    X_train = []
+    y_train = []
+    np.random.seed(42)
+    marla_samples = [3, 5, 7, 10, 15, 20]
+    for code, rate in base_per_marla.items():
+        for m in marla_samples:
+            noise = np.random.uniform(0.96, 1.04)
+            X_train.append([code, m])
+            y_train.append(rate * m * noise)
+            
+    model = RandomForestRegressor(n_estimators=100, random_state=42)
+    model.fit(X_train, y_train)
+    
+    loc_code = area_map[location]
+    predicted_price = model.predict([[loc_code, marla]])[0]
+    return predicted_price
+
+# ==========================================
+# MODEL 3A: Dynamic 2D Floor Plan (Naqsha)
+# ==========================================
+def generate_2d_floorplan(length_ft, width_ft, num_floors):
+    fig, ax = plt.subplots(figsize=(6, 7.5))
+    fig.patch.set_facecolor('#0F172A')
+    ax.set_facecolor('#1E293B')
+    
+    outer = patches.Rectangle((0, 0), width_ft, length_ft, linewidth=3, edgecolor='#F59E0B', facecolor='#1E293B')
+    ax.add_patch(outer)
+    
+    if num_floors <= 3:
+        porch_h = length_ft * 0.22
+        lounge_h = length_ft * 0.38
+        bed_h = length_ft * 0.40
         
-    with tab2:
-        st.caption(f"Selected Theme: **{color_theme}**")
-        fig_elev = generate_exterior_preview(num_floors, palette_map[color_theme])
-        st.pyplot(fig_elev)
+        ax.add_patch(patches.Rectangle((0, 0), width_ft*0.55, porch_h, linewidth=1.5, edgecolor='#94A3B8', facecolor='#334155'))
+        ax.text(width_ft*0.275, porch_h*0.5, "CAR PORCH\n& GATE", color='#F8FAFC', ha='center', va='center', fontsize=8, fontweight='bold')
         
-    with tab3:
-        st.markdown(f"#### Total Turnkey Budget (Land + Construction): :orange[PKR {total_project_budget/10000000:.2f} Crore]")
-        st.write(f"**• Estimated Plot Price:** PKR {plot_price:,.0f}")
-        st.write(f"**• Construction Cost ({num_floors} Floors):** PKR {construction_cost:,.0f}")
-        st.divider()
-        st.markdown("##### 📦 Construction Material & Labor Breakdown")
-        for item, cost in materials.items():
-            st.write(f"**{item}:** PKR {cost:,.0f}")
-        st.progress(min(int((construction_cost / total_project_budget) * 100), 100), text="Construction Share in Total Investment")
+        ax.add_patch(patches.Rectangle((width_ft*0.55, 0), width_ft*0.45, porch_h, linewidth=1.5, edgecolor='#94A3B8', facecolor='#1E3A8A'))
+        ax.text(width_ft*0.775, porch_h*0.5, "DRAWING\nROOM", color='#F8FAFC', ha='center', va='center', fontsize=8, fontweight='bold')
+        
+        ax.add_patch(patches.Rectangle((0, porch_h), width_ft*0.65, lounge_h, linewidth=1.5, edgecolor='#94A3B8', facecolor='#0F766E'))
+        ax.text(width_ft*0.325, porch_h + lounge_h*0.5, "CENTRAL TV LOUNGE\n& STAIRCASE", color='#F8FAFC', ha='center', va='center', fontsize=8.5, fontweight='bold')
+        
+        ax.add_patch(patches.Rectangle((width_ft*0.65, porch_h), width_ft*0.35, lounge_h, linewidth=1.5, edgecolor='#94A3B8', facecolor='#9A3412'))
+        ax.text(width_ft*0.825, porch_h + lounge_h*0.5, "MODERN\nKITCHEN", color='#F8FAFC', ha='center', va='center', fontsize=8, fontweight='bold')
+        
+        ax.add_patch(patches.Rectangle((0, porch_h+lounge_h), width_ft*0.5, bed_h, linewidth=1.5, edgecolor='#94A3B8', facecolor='#312E81'))
+        ax.text(width_ft*0.25, porch_h+lounge_h + bed_h*0.5, "MASTER BED 1\n+ ATTACHED BATH", color='#F8FAFC', ha='center', va='center', fontsize=8, fontweight='bold')
+        
+        ax.add_patch(patches.Rectangle((width_ft*0.5, porch_h+lounge_h), width_ft*0.5, bed_h, linewidth=1.5, edgecolor='#94A3B8', facecolor='#312E81'))
+        ax.text(width_ft*0.75, porch_h+lounge_h + bed_h*0.5, "BEDROOM 2\n+ ATTACHED BATH", color='#F8FAFC', ha='center', va='center', fontsize=8, fontweight='bold')
+        
+        title_txt = f"GROUND FLOOR BLUEPRINT ({num_floors}-STORY RESIDENCE)"
+    else:
+        parking_h = length_ft * 0.25
+        core_h = length_ft * 0.25
+        apt_h = length_ft * 0.50
+        
+        ax.add_patch(patches.Rectangle((0, 0), width_ft, parking_h, linewidth=1.5, edgecolor='#94A3B8', facecolor='#334155'))
+        ax.text(width_ft*0.5, parking_h*0.5, "FRONT COMMERCIAL SHOPS / DROP-OFF", color='#F8FAFC', ha='center', va='center', fontsize=8.5, fontweight='bold')
+        
+        ax.add_patch(patches.Rectangle((0, parking_h), width_ft*0.4, core_h, linewidth=1.5, edgecolor='#94A3B8', facecolor='#B45309'))
+        ax.text(width_ft*0.2, parking_h + core_h*0.5, "ELEVATOR &\nFIRE STAIRS", color='#F8FAFC', ha='center', va='center', fontsize=8, fontweight='bold')
+        
+        ax.add_patch(patches.Rectangle((width_ft*0.4, parking_h), width_ft*0.6, core_h, linewidth=1.5, edgecolor='#94A3B8', facecolor='#0F766E'))
+        ax.text(width_ft*0.7, parking_h + core_h*0.5, "LOBBY & RECEPTION", color='#F8FAFC', ha='center', va='center', fontsize=8, fontweight='bold')
+        
+        ax.add_patch(patches.Rectangle((0, parking_h+core_h), width_ft*0.5, apt_h, linewidth=1.5, edgecolor='#94A3B8', facecolor='#1E3A8A'))
+        ax.text(width_ft*0.25, parking_h+core_h + apt_h*0.5, "APARTMENT UNIT A\n(2 BED + LOUNGE)", color='#F8FAFC', ha='center', va='center', fontsize=8, fontweight='bold')
+        
+        ax.add_patch(patches.Rectangle((width_ft*0.5, parking_h+core_h), width_ft*0.5, apt_h, linewidth=1.5, edgecolor='#94A3B8', facecolor='#1E3A8A'))
+        ax.text(width_ft*0.75, parking_h+core_h + apt_h*0.5, "APARTMENT UNIT B\n(2 BED + LOUNGE)", color='#F8FAFC', ha='center', va='center', fontsize=8, fontweight='bold')
+        
+        title_txt = "TYPICAL FLOOR BLUEPRINT (5-STORY PLAZA)"
+
+    ax.set_xlim(-2, width_ft + 2)
+    ax.set_ylim(-2, length_ft + 2)
+    ax.set_xlabel(f"Plot Width: {width_ft} ft", color='#F59E0B', fontsize=10, fontweight='bold')
+    ax.set_ylabel(f"Plot Length: {length_ft} ft", color='#F59E0B', fontsize=10, fontweight='bold')
+    ax.set_title(title_txt, color='#FFFFFF', fontsize=11, fontweight='bold', pad=12)
+    ax.tick_params(colors='#94A3B8')
+    plt.tight_layout()
+    return fig
+
+# ==========================================
+# MODEL 3B: 3D Exterior Elevation Preview
+# ==========================================
+def generate_exterior_preview(num_floors, palette_colors):
+    primary_c, accent_c, highlight_c = palette_colors
+    fig, ax = plt.subplots(figsize=(6, 6.5))
+    fig.patch.set_facecolor('#0F172A')
+    ax.set_facecolor('#1E293B')
+    
+    ax.add_patch(patches.Rectangle((0, 0), 10, 0.8, facecolor='#334155'))
+    
+    floor_h = 1.6
+    building_w = 6.4
+    start_x = 1.8
+    
+    for f in range(num_floors):
+        y = 0.8 + (f * floor_h)
+        ax.add_patch(patches.Rectangle((start_x, y), building_w, floor_h, linewidth=1.5, edgecolor='#0F172A', facecolor=primary_c))
+        ax.add_patch(patches.Rectangle((start_x + building_w - 1.4, y), 1.4, floor_h, facecolor=accent_c))
+        ax.add_patch(patches.Rectangle((start_x - 0.2, y + floor_h - 0.15), building_w + 0.4, 0.15, facecolor=highlight_c))
+        
+        if f == 0:
+            ax.add_patch(patches.Rectangle((start_x + 0.6, y), 1.8, 1.1, facecolor=highlight_c, edgecolor='#0F172A'))
+            ax.add_patch(patches.Rectangle((start_x + 3.0, y + 0.35), 1.4, 0.8, facecolor='#38BDF8', edgecolor='#0F172A'))
+        else:
+            ax.add_patch(patches.Rectangle((start_x + 0.6, y + 0.35), 1.6, 0.85, facecolor='#38BDF8', edgecolor='#0F172A'))
+            ax.add_patch(patches.Rectangle((start_x + 2.8, y + 0.35), 1.6, 0.85, facecolor='#38BDF8', edgecolor='#0F172A'))
+            ax.add_patch(patches.Rectangle((start_x, y), building_w - 1.4, 0.35, facecolor='#93C5FD', alpha=0.5))
+
+    top_y = 0.8 + (num_floors * floor_h)
+    ax.set_xlim(0, 10)
+    ax.set_ylim(0, max(top_y + 1.5, 6))
+    ax.axis('off')
+    ax.set_title(f"3D FRONT ELEVATION PREVIEW ({num_floors}-STORY)", color='#F8FAFC', fontsize=11, fontweight='bold', pad=10)
+    plt.tight_layout()
+    return fig
+
+# ==========================================
+# MODEL 4 & 5: Cost & Timeline Estimator
+# ==========================================
+def calculate_cost_and_timeline(total_sqft, num_floors, finishing_type):
+    covered_area = total_sqft * num_floors * 0.85
+    rate_per_sqft = 2850 if "Grey" in finishing_type else 5300
+    construction_cost = covered_area * rate_per_sqft
+    
+    materials = {
+        "Bricks, Sand & Crush": construction_cost * 0.28,
+        "Cement & Steel (Sariya)": construction_cost * 0.32,
+        "Labor & Contractor": construction_cost * 0.22,
+        "Finishing (Tiles, Paint, Wood)" if "A-Class" in finishing_type else "Plumbing & Electrical Piping": construction_cost * 0.18
+    }
+    
+    months = round(3.5 + (num_floors * 2.4) + (2.5 if "A-Class" in finishing_type else 0))
+    return covered_area, construction_cost, materials, months
