@@ -9,17 +9,15 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 from PIL import Image, ImageFilter
 
-# MODEL 1: Computer Vision Plot & Terrain Scanner (PIL + NumPy)
+# MODEL 1: Computer Vision Plot & Terrain Scanner
 def cv_analyze_plot(pil_image, length_ft, width_ft):
     rgb_img = pil_image.convert("RGB")
     gray_img = rgb_img.convert("L")
     
-    # Edge & Contour Detection using Sobel/Find_Edges filter
     edges_img = gray_img.filter(ImageFilter.FIND_EDGES)
     edges_np = np.array(edges_img)
     img_np = np.array(rgb_img)
     
-    # Overlay detected edges in Architectural Gold (#F59E0B)
     overlay = img_np.copy()
     mask = edges_np > 45
     overlay[mask] = [245, 158, 11]
@@ -150,29 +148,76 @@ def ai_generate_floorplan(length_ft, width_ft, num_floors):
     plt.tight_layout()
     return fig
 
+# Built-in Backup 3D Architectural Render
+def _render_backup_elevation(num_floors, color_theme, style_idx):
+    palettes = {
+        "White & Charcoal Grey": ["#F8FAFC", "#334155", "#F59E0B"],
+        "Warm Beige & Teak Wood": ["#F5F5DC", "#78350F", "#D97706"],
+        "Cream & Terracotta": ["#FEF3C7", "#9A3412", "#1E293B"],
+        "Royal Navy & Off-White": ["#1E3A8A", "#F1F5F9", "#38BDF8"]
+    }
+    p_c, a_c, h_c = palettes.get(color_theme, ["#F8FAFC", "#334155", "#F59E0B"])
+    
+    fig, ax = plt.subplots(figsize=(7.5, 4.8))
+    fig.patch.set_facecolor('#0B1120')
+    ax.set_facecolor('#1E293B')
+    ax.add_patch(patches.Rectangle((0, 0), 10, 0.7, facecolor='#0F172A'))
+    
+    floor_h = 1.35
+    b_w = 5.8
+    sx = 1.8
+    for f in range(num_floors):
+        y = 0.7 + (f * floor_h)
+        ax.add_patch(patches.Rectangle((sx, y), b_w, floor_h, facecolor=p_c, edgecolor='#0F172A', linewidth=1.2))
+        if style_idx == 0:
+            ax.add_patch(patches.Rectangle((sx + b_w - 1.3, y), 1.3, floor_h, facecolor=a_c))
+        elif style_idx == 1:
+            ax.add_patch(patches.Rectangle((sx + 0.3, y), 1.1, floor_h, facecolor='#92400E'))
+            ax.add_patch(patches.Rectangle((sx + b_w - 1.4, y), 1.4, floor_h, facecolor=a_c))
+        else:
+            ax.add_patch(patches.Wedge((sx + b_w/2, y + floor_h - 0.1), 1.2, 0, 180, facecolor=h_c))
+            
+        ax.add_patch(patches.Rectangle((sx - 0.2, y + floor_h - 0.12), b_w + 0.4, 0.12, facecolor=h_c))
+        ax.add_patch(patches.Rectangle((sx + 1.6, y + 0.3), 1.2, 0.75, facecolor='#38BDF8', edgecolor='#0F172A'))
+        ax.add_patch(patches.Rectangle((sx + 3.1, y + 0.3), 1.2, 0.75, facecolor='#38BDF8', edgecolor='#0F172A'))
+
+    top_y = 0.7 + (num_floors * floor_h)
+    ax.set_xlim(0, 10)
+    ax.set_ylim(0, max(top_y + 1.2, 5.5))
+    ax.axis('off')
+    buf = BytesIO()
+    plt.savefig(buf, format='png', bbox_inches='tight', dpi=150)
+    plt.close(fig)
+    buf.seek(0)
+    return Image.open(buf)
+
 # MODEL 5: Free AI Image Generator (3 Photorealistic Designs)
 def generate_3_ai_house_designs(marla, num_floors, color_theme, budget_crore):
-    story_text = f"{num_floors}-story modern Pakistani luxury house" if num_floors <= 3 else "5-story modern commercial and residential apartment plaza building"
-    luxury_level = "ultra luxury architectural elevation, warm LED exterior lights, landscaped driveway" if budget_crore >= 1.5 else "clean modern smart-budget architectural elevation, neat front gate"
+    story_text = f"{num_floors}-story modern Pakistani house" if num_floors <= 3 else "5-story modern commercial apartment plaza building"
     
     styles = [
-        ("Option 1: Modern Minimalist", f"Photorealistic front elevation architecture of a {story_text} on a {marla} marla plot in Lahore, {color_theme} color exterior, flat roof cantilever, glass balconies, {luxury_level}, 8k architectural photography, daylight"),
-        ("Option 2: Contemporary Wood & Glass", f"Photorealistic exterior 3D render of a {story_text} on a {marla} marla plot, {color_theme} paint with wooden louvers and large tempered glass windows, modern Pakistani architecture, {luxury_level}, sunny day, 8k"),
-        ("Option 3: Classic Spanish / Royal Villa", f"Photorealistic front view of a grand {story_text} on a {marla} marla plot, {color_theme} exterior with classic arches, designer boundary wall and gate, {luxury_level}, architectural digest style, 8k")
-    ]
-    
-    results = []
-    for idx, (title, prompt) in enumerate(styles):
-        encoded_prompt = urllib.parse.quote(prompt)
-        seed = 100 + idx + int(marla * 10) + num_floors
-        img_url = f"https://pollinations.ai{encoded_prompt}?width=768&height=512&seed={seed}&nologo=true"
-        try:
-            resp = requests.get(img_url, timeout=25)
-            if resp.status_code == 200:
-                img = Image.open(BytesIO(resp.content))
-                results.append((title, img, None))
-            else:
-                results.append((title, None, img_url))
-        except Exception:
-            results.append((title, None, img_url))
-    return results
+        ("Option 1: Modern Minimalist", f"front elevation of a {story_text} in Lahore, {color_theme} exterior walls, modern flat roof, glass balcony, sunny day, architectural photography"),
+        ("Option 2: Contemporary Wood & Glass", f"modern {story_text} exterior 3D render, {color_theme} paint with wooden louvers and glass windows, Pakistani house architecture, daylight"),
+        ("Option 3: Classic Spanish / Royal Villa", f"luxury {story_text} front facade, {color_theme} color with classic arches and grand gate, Pakistani architecture, bright sunlight")
+]
+headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+results = []
+for idx, (title, prompt) in enumerate(styles):
+encoded_prompt = urllib.parse.quote(prompt)
+seed = 42 + idx + int(marla) + num_floors
+img_url = f"pollinations.ai{encoded_prompt}?width=768&height=512&seed={seed}&model=flux&nologo=true"
+try:
+resp = requests.get(img_url, headers=headers, timeout=30)
+if resp.status_code == 200 and "image" in resp.headers.get("Content-Type", ""):
+img = Image.open(BytesIO(resp.content))
+results.append((title, img, None))
+else:
+backup_img = _render_backup_elevation(num_floors, color_theme, idx)
+results.append((title + " (Architectural Render)", backup_img, None))
+except Exception:
+backup_img = _render_backup_elevation(num_floors, color_theme, idx)
+results.append((title + " (Architectural Render)", backup_img, None))
+return results
+
+
+
