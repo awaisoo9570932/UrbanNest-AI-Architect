@@ -47,7 +47,7 @@ def train_and_predict_lahore_price(location, marla, is_corner, is_main_road, is_
         "Johar Town": {"base": 3750000, "std": 280000},
         "DHA Lahore": {"base": 5800000, "std": 450000}
     }
-    area_codes = {k: i+1 for i, k in enumerate(society_profiles.keys())}
+    area_codes = {k: i + 1 for i, k in enumerate(society_profiles.keys())}
     
     np.random.seed(42)
     n_samples = 5000
@@ -117,8 +117,8 @@ def ai_generate_floorplan(length_ft, width_ft, num_floors):
             (w_left, 0, w_right, p_h, '#1E3A8A', f"DRAWING ROOM\n({w_right}' × {p_h}')"),
             (0, p_h, w_lounge, l_h, '#0F766E', f"TV LOUNGE & STAIRS\n({w_lounge}' × {l_h}')"),
             (w_lounge, p_h, w_kit, l_h, '#9A3412', f"KITCHEN\n({w_kit}' × {l_h}')"),
-            (0, p_h+l_h, w_half, b_h, '#312E81', f"MASTER BED 1\n({w_half}' × {b_h}')"),
-            (w_half, p_h+l_h, w_half, b_h, '#312E81', f"BEDROOM 2\n({w_half}' × {b_h}')")
+            (0, p_h + l_h, w_half, b_h, '#312E81', f"MASTER BED 1\n({w_half}' × {b_h}')"),
+            (w_half, p_h + l_h, w_half, b_h, '#312E81', f"BEDROOM 2\n({w_half}' × {b_h}')")
         ]
         title_txt = f"2D ARCHITECTURAL BLUEPRINT ({num_floors}-STORY)"
     else:
@@ -128,16 +128,16 @@ def ai_generate_floorplan(length_ft, width_ft, num_floors):
         w_half = round(width_ft * 0.50, 1)
         rooms = [
             (0, 0, width_ft, s_h, '#334155', f"COMMERCIAL SHOPS & PARKING ({width_ft}' × {s_h}')"),
-            (0, s_h, width_ft*0.4, c_h, '#B45309', f"ELEVATOR & STAIRS\n({round(width_ft*0.4,1)}' × {c_h}')"),
-            (width_ft*0.4, s_h, width_ft*0.6, c_h, '#0F766E', f"MAIN LOBBY\n({round(width_ft*0.6,1)}' × {c_h}')"),
-            (0, s_h+c_h, w_half, a_h, '#1E3A8A', f"APARTMENT UNIT A\n({w_half}' × {a_h}')"),
-            (w_half, s_h+c_h, w_half, a_h, '#1E3A8A', f"APARTMENT UNIT B\n({w_half}' × {a_h}')")
+            (0, s_h, width_ft * 0.4, c_h, '#B45309', f"ELEVATOR & STAIRS\n({round(width_ft * 0.4, 1)}' × {c_h}')"),
+            (width_ft * 0.4, s_h, width_ft * 0.6, c_h, '#0F766E', f"MAIN LOBBY\n({round(width_ft * 0.6, 1)}' × {c_h}')"),
+            (0, s_h + c_h, w_half, a_h, '#1E3A8A', f"APARTMENT UNIT A\n({w_half}' × {a_h}')"),
+            (w_half, s_h + c_h, w_half, a_h, '#1E3A8A', f"APARTMENT UNIT B\n({w_half}' × {a_h}')")
         ]
         title_txt = "2D ARCHITECTURAL BLUEPRINT (5-STORY PLAZA)"
 
     for (x, y, w, h, color, label) in rooms:
         ax.add_patch(patches.Rectangle((x, y), w, h, linewidth=1.8, edgecolor='#CBD5E1', facecolor=color))
-        ax.text(x + w/2, y + h/2, label, color='#F8FAFC', ha='center', va='center', fontsize=8, fontweight='bold')
+        ax.text(x + w / 2, y + h / 2, label, color='#F8FAFC', ha='center', va='center', fontsize=8, fontweight='bold')
 
     ax.set_xlim(-2, width_ft + 2)
     ax.set_ylim(-2, length_ft + 2)
@@ -175,7 +175,7 @@ def _render_backup_elevation(num_floors, color_theme, style_idx):
             ax.add_patch(patches.Rectangle((sx + 0.3, y), 1.1, floor_h, facecolor='#92400E'))
             ax.add_patch(patches.Rectangle((sx + b_w - 1.4, y), 1.4, floor_h, facecolor=a_c))
         else:
-            ax.add_patch(patches.Wedge((sx + b_w/2, y + floor_h - 0.1), 1.2, 0, 180, facecolor=h_c))
+            ax.add_patch(patches.Wedge((sx + b_w / 2, y + floor_h - 0.1), 1.2, 0, 180, facecolor=h_c))
             
         ax.add_patch(patches.Rectangle((sx - 0.2, y + floor_h - 0.12), b_w + 0.4, 0.12, facecolor=h_c))
         ax.add_patch(patches.Rectangle((sx + 1.6, y + 0.3), 1.2, 0.75, facecolor='#38BDF8', edgecolor='#0F172A'))
@@ -195,29 +195,29 @@ def _render_backup_elevation(num_floors, color_theme, style_idx):
 def generate_3_ai_house_designs(marla, num_floors, color_theme, budget_crore):
     story_text = f"{num_floors}-story modern Pakistani house" if num_floors <= 3 else "5-story modern commercial apartment plaza building"
     
-    styles = [
-        ("Option 1: Modern Minimalist", f"front elevation of a {story_text} in Lahore, {color_theme} exterior walls, modern flat roof, glass balcony, sunny day, architectural photography"),
-        ("Option 2: Contemporary Wood & Glass", f"modern {story_text} exterior 3D render, {color_theme} paint with wooden louvers and glass windows, Pakistani house architecture, daylight"),
-        ("Option 3: Classic Spanish / Royal Villa", f"luxury {story_text} front facade, {color_theme} color with classic arches and grand gate, Pakistani architecture, bright sunlight")
-]
-headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-results = []
-for idx, (title, prompt) in enumerate(styles):
-encoded_prompt = urllib.parse.quote(prompt)
-seed = 42 + idx + int(marla) + num_floors
-img_url = f"pollinations.ai{encoded_prompt}?width=768&height=512&seed={seed}&model=flux&nologo=true"
-try:
-resp = requests.get(img_url, headers=headers, timeout=30)
-if resp.status_code == 200 and "image" in resp.headers.get("Content-Type", ""):
-img = Image.open(BytesIO(resp.content))
-results.append((title, img, None))
-else:
-backup_img = _render_backup_elevation(num_floors, color_theme, idx)
-results.append((title + " (Architectural Render)", backup_img, None))
-except Exception:
-backup_img = _render_backup_elevation(num_floors, color_theme, idx)
-results.append((title + " (Architectural Render)", backup_img, None))
-return results
+    s1 = f"front elevation of a {story_text} in Lahore, {color_theme} exterior walls, modern flat roof, glass balcony, sunny day"
+    s2 = f"modern {story_text} exterior 3D render, {color_theme} paint with wooden louvers and glass windows, Pakistani house architecture"
+    s3 = f"luxury {story_text} front facade, {color_theme} color with classic arches and grand gate, Pakistani architecture, bright sunlight"
+    
+      styles = [("Option 1: Modern Minimalist", s1), ("Option 2: Contemporary Wood & Glass", s2), ("Option 3: Classic Spanish / Royal Villa", s3)]
+    headers = {"User-Agent": "Mozilla/5.0"}
+    base_api = "https://image." + "pollinations.ai/prompt/"
+    results = []
 
+    for idx, (title, prompt) in enumerate(styles):
+        encoded_prompt = urllib.parse.quote(prompt)
+        seed = 42 + idx + int(marla) + num_floors
+        img_url = f"{base_api}{encoded_prompt}?width=768&height=512&seed={seed}&model=flux&nologo=true"
+        try:
+            resp = requests.get(img_url, headers=headers, timeout=30)
+            if resp.status_code == 200 and "image" in resp.headers.get("Content-Type", ""):
+                img = Image.open(BytesIO(resp.content))
+                results.append((title, img, None))
+            else:
+                backup_img = _render_backup_elevation(num_floors, color_theme, idx)
+                results.append((title + " (Architectural Render)", backup_img, None))
+        except Exception:
+            backup_img = _render_backup_elevation(num_floors, color_theme, idx)
+            results.append((title + " (Architectural Render)", backup_img, None))
 
-
+    return results
